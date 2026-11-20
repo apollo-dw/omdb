@@ -63,20 +63,31 @@
         $stmt->fetch();
     }
 
-    $stmt = $conn->prepare("SELECT Count(*) FROM `ratings` WHERE BeatmapID IN (SELECT BeatmapID FROM beatmaps WHERE SetID=?) ORDER BY date DESC;");
-    $stmt->bind_param("s", $mapset_id);
+    $stmt = $conn->prepare("
+        SELECT
+            (
+                SELECT COUNT(*)
+                FROM `ratings`
+                WHERE BeatmapID IN (SELECT BeatmapID FROM beatmaps WHERE SetID = ?)
+            ) AS rating_count,
+            (
+                SELECT COUNT(*)
+                FROM comments
+                WHERE SetID = ?
+            ) AS comment_count,
+            (
+                SELECT COUNT(*)
+                FROM reviews
+                WHERE SetID = ?
+            ) AS review_count
+    ");
+    $stmt->bind_param("sss", $mapset_id, $mapset_id, $mapset_id);
     $stmt->execute();
-    $numberOfSetRatings = $stmt->get_result()->fetch_row()[0];
+    $counts = $stmt->get_result()->fetch_assoc();
 
-    $stmt = $conn->prepare("SELECT Count(*) FROM comments WHERE SetID = ?;");
-    $stmt->bind_param("s", $mapset_id);
-    $stmt->execute();
-    $commentCount = $stmt->get_result()->fetch_row()[0];
-
-    $stmt = $conn->prepare("SELECT Count(*) FROM reviews WHERE SetID = ?;");
-    $stmt->bind_param("s", $mapset_id);
-    $stmt->execute();
-    $reviewCount = $stmt->get_result()->fetch_row()[0];
+    $numberOfSetRatings = (int) $counts["rating_count"];
+    $commentCount = (int) $counts["comment_count"];
+    $reviewCount = (int) $counts["review_count"];
 
     $stmt = $conn->prepare("SELECT
         mn.Username,
@@ -360,15 +371,21 @@
 <hr style="margin-bottom:1em;">
 
 <?php
-$motdBeatmapIDs = array();
-if (!empty($sampleRow['DateRanked']) && strtotime($sampleRow['DateRanked']) < strtotime('-3 months')) {
-    $modesToCheck = array();
-    while ($row = $result->fetch_assoc()) {
-        $modesToCheck[$row['Mode']] = true;
+$beatmapRows = [];
+$beatmapIDs = [];
+$modesToCheck = [];
+
+while ($r = $result->fetch_assoc()) {
+    $bid = (int)$r['BeatmapID'];
+    if (!isset($beatmapRows[$bid])) {
+        $beatmapRows[$bid] = $r;
+        $beatmapIDs[] = $bid;
+        $modesToCheck[$r['Mode']] = true;
     }
+}
 
-    mysqli_data_seek($result, 0);
-
+$motdBeatmapIDs = [];
+if (!empty($sampleRow['DateRanked']) && strtotime($sampleRow['DateRanked']) < strtotime('-3 months')) {
     foreach (array_keys($modesToCheck) as $m) {
         $motdForMode = getMapOfTheDay($conn, $m);
         if ($motdForMode) {
@@ -377,144 +394,210 @@ if (!empty($sampleRow['DateRanked']) && strtotime($sampleRow['DateRanked']) < st
     }
 }
 
-while ($row = $result->fetch_assoc()) {
-    $stmt = $conn->prepare("SELECT * FROM `ratings` WHERE `BeatmapID` = ? AND `UserID` = ?");
-    $stmt->bind_param("ii", $row["BeatmapID"], $userId);
-    $stmt->execute();
-    $ratedQueryResult = $stmt->get_result();
+$ratingsByBeatmap = [];
+$bucketsByBeatmap = [];
+$descriptorsByBeatmap = [];
+$tournamentsByBeatmap = [];
+$creatorsByBeatmap = [];
+$userTagsByBeatmap = [];
 
-    $stmt->close();
-
-    $blackListed = $row["Blacklisted"];
-    $hasCharted = $row["ChartYearRank"] != null;
-
-    $userHasRatedThis = $ratedQueryResult->num_rows == 1;
-    $userMapRating = $ratedQueryResult->fetch_row()[3] ?? -1;
-
-    $scoreBuckets = [
-        "0.0" => ["weighted" => 0, "count" => 0],
-        "0.5" => ["weighted" => 0, "count" => 0],
-        "1.0" => ["weighted" => 0, "count" => 0],
-        "1.5" => ["weighted" => 0, "count" => 0],
-        "2.0" => ["weighted" => 0, "count" => 0],
-        "2.5" => ["weighted" => 0, "count" => 0],
-        "3.0" => ["weighted" => 0, "count" => 0],
-        "3.5" => ["weighted" => 0, "count" => 0],
-        "4.0" => ["weighted" => 0, "count" => 0],
-        "4.5" => ["weighted" => 0, "count" => 0],
-        "5.0" => ["weighted" => 0, "count" => 0],
-    ];
+if (!empty($beatmapIDs)) {
+    $inPlaceholders = implode(',', array_fill(0, count($beatmapIDs), '?'));
+    $inTypes = str_repeat('i', count($beatmapIDs));
+    $uid = (int) $userId;
 
     $stmt = $conn->prepare("
         SELECT
-            Score,
-            COUNT(*) AS cnt,
-            SUM(u.Weight) AS weighted
-        FROM ratings
-        JOIN users u ON ratings.UserID = u.UserID
-        WHERE BeatmapID = ?
-        GROUP BY Score
-    ");
-
-    $stmt->bind_param("i", $row["BeatmapID"]);
-    $stmt->execute();
-    $resultScore = $stmt->get_result();
-
-    $totalRatings = 0;
-
-    while ($r = $resultScore->fetch_assoc()) {
-        $score = $r["Score"];
-
-        if (isset($scoreBuckets[$score])) {
-            $scoreBuckets[$score]["count"] = (int)$r["cnt"];
-            $scoreBuckets[$score]["weighted"] = (float)$r["weighted"];
-            $totalRatings += (int)$r["cnt"];
-        }
-    }
-
-    $stmt->close();
-
-    $maxRating = max(array_column($scoreBuckets, "weighted"));
-    $maxRating = max($maxRating, 5);
-    $averageRating = 2.5;
-
-    if ($totalRatings > 0) {
-        $stmt = $conn->prepare("SELECT SUM(r.Score * u.Weight) / SUM(u.Weight) AS avg_score
-                                        FROM ratings r
-                                        JOIN users u ON r.UserID = u.UserID
-                                        WHERE r.BeatmapID = ?;");
-        $stmt->bind_param("i", $row["BeatmapID"]);
-        $stmt->execute();
-        $averageRating = number_format((float)$stmt->get_result()->fetch_assoc()["avg_score"], 2);
-        $stmt->close();
-    }
-
-    $beatmapID = $row["BeatmapID"];
-    $userID = $userId;
-
-    $stmt = $conn->prepare("
-        SELECT
-            COUNT(*) AS count,
-            AVG(r.Score) AS avg
+            r.BeatmapID,
+            MAX(CASE WHEN r.UserID = ? THEN r.Score END) AS user_score,
+            COUNT(DISTINCT CASE WHEN r.UserID = ? THEN r.UserID END) AS user_rated_cnt,
+            COUNT(DISTINCT CASE
+                WHEN ur_to.UserIDTo IS NOT NULL
+                 AND (COALESCE(u.IsPrivate, 0) = 0 OR ur_from.UserIDFrom IS NOT NULL)
+                THEN r.UserID
+            END) AS friend_cnt,
+            AVG(CASE
+                WHEN ur_to.UserIDTo IS NOT NULL
+                 AND (COALESCE(u.IsPrivate, 0) = 0 OR ur_from.UserIDFrom IS NOT NULL)
+                THEN r.Score
+            END) AS friend_avg
         FROM `ratings` r
-        INNER JOIN `user_relations` ur_to
+        LEFT JOIN `users` u
+            ON u.UserID = r.UserID
+        LEFT JOIN `user_relations` ur_to
             ON ur_to.UserIDFrom = ?
             AND ur_to.UserIDTo = r.UserID
             AND ur_to.type = 1
-        LEFT JOIN `users` u
-            ON u.UserID = r.UserID
         LEFT JOIN `user_relations` ur_from
             ON ur_from.UserIDFrom = r.UserID
             AND ur_from.UserIDTo = ur_to.UserIDFrom
             AND ur_from.type = 1
-        WHERE r.BeatmapID = ?
-            AND (
-                COALESCE(u.IsPrivate, 0) = 0
-                OR ur_from.UserIDFrom IS NOT NULL
-            )
+        WHERE r.BeatmapID IN ({$inPlaceholders})
+        GROUP BY r.BeatmapID
     ");
-    $stmt->bind_param("ii", $userID, $beatmapID);
+    $types = "iii" . $inTypes;
+    $params = array_merge([$uid, $uid, $uid], $beatmapIDs);
+    $stmt->bind_param($types, ...$params);
     $stmt->execute();
-    $friendRatingResult = $stmt->get_result()->fetch_assoc();
-    $friendRatingCount = $friendRatingResult["count"];
-    $friendRatingAvg = $friendRatingResult["avg"];
+    $res = $stmt->get_result();
+    while ($r = $res->fetch_assoc()) {
+        $ratingsByBeatmap[(int) $r['BeatmapID']] = $r;
+    }
     $stmt->close();
 
-    $hasFriendsRatings = $loggedIn && $friendRatingCount > 0;
+    $defaultBuckets = [
+        "0.0" => ["weighted" => 0.0, "count" => 0],
+        "0.5" => ["weighted" => 0.0, "count" => 0],
+        "1.0" => ["weighted" => 0.0, "count" => 0],
+        "1.5" => ["weighted" => 0.0, "count" => 0],
+        "2.0" => ["weighted" => 0.0, "count" => 0],
+        "2.5" => ["weighted" => 0.0, "count" => 0],
+        "3.0" => ["weighted" => 0.0, "count" => 0],
+        "3.5" => ["weighted" => 0.0, "count" => 0],
+        "4.0" => ["weighted" => 0.0, "count" => 0],
+        "4.5" => ["weighted" => 0.0, "count" => 0],
+        "5.0" => ["weighted" => 0.0, "count" => 0],
+    ];
+    foreach ($beatmapIDs as $bid) {
+        $bucketsByBeatmap[$bid] = $defaultBuckets;
+    }
 
-    $stmt = $conn->prepare("SELECT
-			bd.DescriptorID,
-			d.Name,
-            d.ShortDescription
-		FROM beatmap_descriptors bd
-		JOIN descriptors d ON bd.DescriptorID = d.DescriptorID
-		WHERE bd.BeatmapID = ?
-		ORDER BY bd.Weight DESC, bd.DescriptorID
-		LIMIT 10
-	");
-    $stmt->bind_param("i", $beatmapID);
+    $stmt = $conn->prepare("
+        SELECT
+            r.BeatmapID,
+            r.Score,
+            COUNT(*) AS cnt,
+            SUM(u.Weight) AS weighted
+        FROM `ratings` r
+        JOIN `users` u ON r.UserID = u.UserID
+        WHERE r.BeatmapID IN ({$inPlaceholders})
+        GROUP BY r.BeatmapID, r.Score
+    ");
+    $stmt->bind_param($inTypes, ...$beatmapIDs);
     $stmt->execute();
-    $descriptorResult = $stmt->get_result();
-
+    $res = $stmt->get_result();
+    while ($r = $res->fetch_assoc()) {
+        $bid = (int) $r['BeatmapID'];
+        $scoreKey = number_format((float) $r['Score'], 1, '.', '');
+        if (isset($bucketsByBeatmap[$bid][$scoreKey])) {
+            $bucketsByBeatmap[$bid][$scoreKey]['count'] = (int) $r['cnt'];
+            $bucketsByBeatmap[$bid][$scoreKey]['weighted'] = (float) $r['weighted'];
+        }
+    }
     $stmt->close();
 
     $stmt = $conn->prepare("
-            SELECT t.Acronym, t.TournamentID
-            FROM tournament_maps tm
-            INNER JOIN tournaments t ON tm.TournamentID = t.TournamentID
-            WHERE tm.BeatmapID = ?
-            ORDER BY t.StartDate;
+        SELECT
+            bd.BeatmapID,
+            bd.DescriptorID,
+            d.Name,
+            d.ShortDescription
+        FROM beatmap_descriptors bd
+        JOIN descriptors d ON bd.DescriptorID = d.DescriptorID
+        WHERE bd.BeatmapID IN ({$inPlaceholders})
+        ORDER BY bd.BeatmapID, bd.Weight DESC, bd.DescriptorID
     ");
-    $stmt->bind_param("i", $beatmapID);
+    $stmt->bind_param($inTypes, ...$beatmapIDs);
     $stmt->execute();
-    $tournamentMapResult = $stmt->get_result();
+    $res = $stmt->get_result();
+    while ($r = $res->fetch_assoc()) {
+        $bid = (int) $r['BeatmapID'];
+        if (!isset($descriptorsByBeatmap[$bid])) {
+            $descriptorsByBeatmap[$bid] = [];
+        }
+        if (count($descriptorsByBeatmap[$bid]) < 10) {
+            $descriptorsByBeatmap[$bid][] = $r;
+        }
+    }
+    $stmt->close();
 
-    $tournaments = [];
-    while ($tournamentRow = $tournamentMapResult->fetch_assoc()) {
-        $tournaments[$tournamentRow['TournamentID']] = $tournamentRow["Acronym"];
+    $stmt = $conn->prepare("
+        SELECT
+            tm.BeatmapID,
+            t.TournamentID,
+            t.Acronym
+        FROM tournament_maps tm
+        INNER JOIN tournaments t ON tm.TournamentID = t.TournamentID
+        WHERE tm.BeatmapID IN ({$inPlaceholders})
+        ORDER BY t.StartDate
+    ");
+    $stmt->bind_param($inTypes, ...$beatmapIDs);
+    $stmt->execute();
+    $res = $stmt->get_result();
+    while ($r = $res->fetch_assoc()) {
+        $bid = (int) $r['BeatmapID'];
+        $tournamentsByBeatmap[$bid][(int) $r['TournamentID']] = $r['Acronym'];
+    }
+    $stmt->close();
+
+    $stmt = $conn->prepare("
+        SELECT BeatmapID, CreatorID
+        FROM beatmap_creators
+        WHERE BeatmapID IN ({$inPlaceholders})
+    ");
+    $stmt->bind_param($inTypes, ...$beatmapIDs);
+    $stmt->execute();
+    $res = $stmt->get_result();
+    while ($r = $res->fetch_assoc()) {
+        $creatorsByBeatmap[(int) $r['BeatmapID']][] = $r['CreatorID'];
+    }
+    $stmt->close();
+
+    if ($loggedIn && !$isUserBlacklisted) {
+        $stmt = $conn->prepare("
+            SELECT
+                BeatmapID,
+                GROUP_CONCAT(Tag SEPARATOR ', ') AS AllTags
+            FROM rating_tags
+            WHERE UserID = ?
+              AND BeatmapID IN ({$inPlaceholders})
+            GROUP BY BeatmapID
+        ");
+        $types = "i" . $inTypes;
+        $params = array_merge([$uid], $beatmapIDs);
+        $stmt->bind_param($types, ...$params);
+        $stmt->execute();
+        $res = $stmt->get_result();
+        while ($r = $res->fetch_assoc()) {
+            $userTagsByBeatmap[(int) $r['BeatmapID']] = $r['AllTags'];
+        }
+        $stmt->close();
+    }
+}
+
+foreach ($beatmapRows as $row) {
+    $beatmapID = (int) $row["BeatmapID"];
+    $blackListed = $row["Blacklisted"];
+    $hasCharted = $row["ChartYearRank"] != null;
+
+    $summaryRow = $ratingsByBeatmap[$beatmapID] ?? null;
+    $userHasRatedThis = ((int) ($summaryRow["user_rated_cnt"] ?? 0)) === 1;
+    $userMapRating = ($summaryRow["user_score"] ?? null) !== null ? $summaryRow["user_score"] : -1;
+
+    $friendRatingCount = (int) ($summaryRow["friend_cnt"] ?? 0);
+    $friendRatingAvg = $summaryRow["friend_avg"] ?? null;
+    $hasFriendsRatings = $loggedIn && $friendRatingCount > 0;
+
+    $scoreBuckets = $bucketsByBeatmap[$beatmapID];
+    $totalRatings = 0;
+    $weightedScoreSum = 0.0;
+    $weightSum = 0.0;
+
+    foreach ($scoreBuckets as $scoreStr => $data) {
+        $totalRatings += $data["count"];
+        $weightedScoreSum += ((float) $scoreStr) * $data["weighted"];
+        $weightSum += $data["weighted"];
     }
 
-    $stmt->close();
+    $maxRating = max(array_column($scoreBuckets, "weighted"));
+    $maxRating = max($maxRating, 5);
+    $averageRating = ($totalRatings > 0 && $weightSum > 0)
+        ? number_format($weightedScoreSum / $weightSum, 2)
+        : 2.5;
+
+    $tournaments = $tournamentsByBeatmap[$beatmapID] ?? [];
+    $creators = $creatorsByBeatmap[$beatmapID] ?? [];
+    $allTags = safe_htmlspecialchars($userTagsByBeatmap[$beatmapID] ?? "", ENT_QUOTES, "ISO-8859-1");
 ?>
 
     <div class="flex-container difficulty-container alternating-bg" >
@@ -651,7 +734,7 @@ while ($row = $result->fetch_assoc()) {
 					<tr>
 						<th style="padding: 0;display: inline;">
 							<span class="subText" style="font-weight:normal;">
-                                <?php echo BuildDescriptorLinks($conn, $descriptorResult); ?>
+                                <?php echo BuildDescriptorLinks($conn, $descriptorsByBeatmap[$beatmapID] ?? []); ?>
                             </span>
 						</th>
 						<?php if ($loggedIn) { ?>
