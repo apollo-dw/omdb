@@ -177,6 +177,16 @@
 		margin-left: 0;
 		margin-bottom: 0.5em;
 	}
+
+    <?php
+    if ($mapset_id == '269969') {
+        ?>
+        .star-rating-list:not(.unrated), .starForeground {
+            color: #d372ff !important;
+        }
+        <?php
+    }
+    ?>
 </style>
 
 <h1><a target="_blank" rel="noopener noreferrer" href="https://osu.ppy.sh/s/<?php echo $sampleRow['SetID']; ?>"><?php echo safe_htmlspecialchars($sampleRow['Artist'] . " - " . $sampleRow['Title'], ENT_QUOTES) ?></a></h1>
@@ -439,10 +449,31 @@ while ($row = $result->fetch_assoc()) {
         $stmt->close();
     }
 
-    $stmt = $conn->prepare("SELECT COUNT(*) as count, AVG(Score) as avg FROM `ratings` WHERE `BeatmapID`=? AND `UserID` IN (SELECT `UserIDTo` FROM `user_relations` WHERE `UserIDFrom` = ? AND `type`=1)");
-    $stmt->bind_param("ii", $beatmapID, $userID);
     $beatmapID = $row["BeatmapID"];
     $userID = $userId;
+
+    $stmt = $conn->prepare("
+        SELECT
+            COUNT(*) AS count,
+            AVG(r.Score) AS avg
+        FROM `ratings` r
+        INNER JOIN `user_relations` ur_to
+            ON ur_to.UserIDFrom = ?
+            AND ur_to.UserIDTo = r.UserID
+            AND ur_to.type = 1
+        LEFT JOIN `users` u
+            ON u.UserID = r.UserID
+        LEFT JOIN `user_relations` ur_from
+            ON ur_from.UserIDFrom = r.UserID
+            AND ur_from.UserIDTo = ur_to.UserIDFrom
+            AND ur_from.type = 1
+        WHERE r.BeatmapID = ?
+            AND (
+                COALESCE(u.IsPrivate, 0) = 0
+                OR ur_from.UserIDFrom IS NOT NULL
+            )
+    ");
+    $stmt->bind_param("ii", $userID, $beatmapID);
     $stmt->execute();
     $friendRatingResult = $stmt->get_result()->fetch_assoc();
     $friendRatingCount = $friendRatingResult["count"];

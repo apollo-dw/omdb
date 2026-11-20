@@ -11,15 +11,13 @@
         $selectString = "WHERE r.BeatmapID IN (SELECT BeatmapID FROM beatmaps WHERE SetID = ?)";
         $bindParams = "i";
         $bindValues = [$mapset_id];
-        $bindParamsMain = "ii";
-        $bindValuesMain = [$userId, $mapset_id];
+        $targetId = $mapset_id;
     } else {
         $countQuery = "SELECT Count(*) FROM `ratings` WHERE BeatmapID = ?";
         $selectString = "WHERE r.BeatmapID = ?";
         $bindParams = "i";
         $bindValues = [$beatmap_id];
-        $bindParamsMain = "ii";
-        $bindValuesMain = [$userId, $beatmap_id];
+        $targetId = $beatmap_id;
     }
 
     $orderString = "date DESC";
@@ -34,39 +32,37 @@
                     r.Score, r.UserID, r.date,
                     mn.Username,
                     beatmaps.DifficultyName,
-                    IF(r.UserID IN (SELECT UserIDTo FROM user_relations WHERE UserIDFrom = ? AND Type = 1), 2, 1) AS order_weight,
+                    IF(
+                        ur_to.UserIDTo IS NOT NULL
+                        AND (
+                            COALESCE(u.IsPrivate, 0) = 0
+                            OR ur_from.UserIDFrom IS NOT NULL
+                        ),
+                        2,
+                        1
+                    ) AS order_weight,
                     (
                         SELECT GROUP_CONCAT(t.`Tag` SEPARATOR ', ') FROM `rating_tags` t
                         WHERE t.`BeatmapID` = r.`BeatmapID` AND t.`UserID` = r.`UserID`
                     ) AS Tags,
                     IF(
-                        (
-                            SELECT u.IsPrivate
-                            FROM users u
-                            WHERE u.UserID = r.UserID
-                        ) = 1
-                        AND NOT (
-                            EXISTS (
-                                SELECT 1
-                                FROM user_relations ur1
-                                WHERE ur1.UserIDFrom = ?
-                                AND ur1.UserIDTo = r.UserID
-                                AND ur1.Type = 1
-                            )
-                            AND EXISTS (
-                                SELECT 1
-                                FROM user_relations ur2
-                                WHERE ur2.UserIDFrom = r.UserID
-                                AND ur2.UserIDTo = ?
-                                AND ur2.Type = 1
-                            )
-                        ),
+                        COALESCE(u.IsPrivate, 0) = 1
+                        AND (ur_to.UserIDTo IS NULL OR ur_from.UserIDFrom IS NULL),
                         1,
                         0
                     ) AS IsPrivate
                 FROM `ratings` r
                 LEFT JOIN beatmaps ON r.BeatmapID = beatmaps.BeatmapID
                 LEFT JOIN mappernames mn ON mn.UserID = r.UserID
+                LEFT JOIN users u ON u.UserID = r.UserID
+                LEFT JOIN user_relations ur_to
+                    ON ur_to.UserIDFrom = ?
+                    AND ur_to.UserIDTo = r.UserID
+                    AND ur_to.Type = 1
+                LEFT JOIN user_relations ur_from
+                    ON ur_from.UserIDFrom = r.UserID
+                    AND ur_from.UserIDTo = ur_to.UserIDFrom
+                    AND ur_from.Type = 1
                 {$selectString}
                 AND beatmaps.Blacklisted = 0
                 ORDER BY order_weight DESC, {$orderString}";
@@ -87,10 +83,7 @@
     }
 
     $stmt = $conn->prepare($mainQuery . " " . $pageString);
-    $stmt->bind_param(
-        "ii" . $bindParamsMain,
-        $userId, $userId, ...$bindValuesMain
-    );
+    $stmt->bind_param("ii", $userId, $targetId);
     $stmt->execute();
     $result = $stmt->get_result();
 
