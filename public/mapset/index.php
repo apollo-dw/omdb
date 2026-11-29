@@ -207,7 +207,21 @@
 
 <div class="flex-container column-when-mobile-container">
     <div class="flex-child column-when-mobile" style="text-align: center;">
-        <img src="https://assets.ppy.sh/beatmaps/<?php echo $sampleRow['SetID']; ?>/covers/cover.jpg" class="mapset-cover" onerror="this.onerror=null; this.src='../assets/img/missing-map-banner.png';" />
+        <?php $setId = (int)$sampleRow['SetID']; ?>
+        <img
+        src="https://assets.ppy.sh/beatmaps/<?php echo $setId; ?>/covers/cover.jpg"
+        class="mapset-cover"
+        data-fallback="0"
+        onerror="
+            if (this.dataset.fallback === '0') {
+                this.dataset.fallback = '1';
+                this.src = 'https://b.ppy.sh/thumb/<?php echo $setId; ?>l.jpg';
+            } else {
+                this.onerror = null;
+                this.src = '../assets/img/missing-map-banner.png';
+            }
+        "
+        />
     </div>
     <div class="flex-container flex-child light-bg column-when-mobile column-when-mobile-container mapset-details" style="flex-grow: 1;min-height:8.5em;">
         <div class="flex-child column-when-mobile" style="flex-grow:1;flex-basis:25%;margin:0;box-sizing:border-box;">

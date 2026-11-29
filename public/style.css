@@ -529,6 +529,7 @@ input[type="checkbox"].hamburgerToggle {
 .mapset-cover {
     width: 25rem;
     height: 8.5em;
+    object-fit: contain;
 }
 
 .mapset-credit-list {
