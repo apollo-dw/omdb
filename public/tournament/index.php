@@ -90,10 +90,10 @@
     $groupedCredits = [];
     while ($row = $roleResult->fetch_assoc()) {
         $roleName = $row['RoleName'];
-        $userId = $row['UserID'];
+        $creditsUserId = $row['UserID'];
 
-        if (!isset($groupedCredits[$roleName][$userId])) {
-            $groupedCredits[$roleName][$userId] = $row;
+        if (!isset($groupedCredits[$roleName][$creditsUserId])) {
+            $groupedCredits[$roleName][$creditsUserId] = $row;
         }
     }
 
