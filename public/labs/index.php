@@ -27,7 +27,12 @@
             'title' => 'Mapset Chart',
             'url' => '/labs/mapset-chart.php',
             'description' => 'See the top 50 mapsets',
-        ]
+        ],
+        [
+            'title' => 'Orphaned Tournament Customs',
+            'url' => '/labs/orphaned-tournament-customs.php',
+            'description' => 'Maps with the tournament custom descriptor that dont have their tournament in OMDB',
+        ],
     ];
 ?>
 
