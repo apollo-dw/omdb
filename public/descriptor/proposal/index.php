@@ -164,6 +164,33 @@
                 </td>
             </tr>
 
+            <?php
+                $modeLabels = [
+                    0 => 'osu!',
+                    1 => 'osu!taiko',
+                    2 => 'osu!catch',
+                    3 => 'osu!mania',
+                ];
+
+                $newModeText = ($proposal["Mode"] === null || $proposal["Mode"] === '')
+                    ? 'All'
+                    : ($modeLabels[(int)$proposal["Mode"]] ?? 'All');
+
+                $oldModeText = (!$originalDescriptor || $originalDescriptor["Mode"] === null || $originalDescriptor["Mode"] === '')
+                    ? 'All'
+                    : ($modeLabels[(int)$originalDescriptor["Mode"]] ?? 'All');
+            ?>
+            <tr>
+                <td class="right">Mode</td>
+                <td>
+                    <?php echo safe_htmlspecialchars($newModeText, ENT_QUOTES); ?>
+                    <?php if ($originalDescriptor && $oldModeText !== $newModeText) { ?>
+                        <br>
+                        <span class="diff-old-value">(was: <?php echo safe_htmlspecialchars($oldModeText, ENT_QUOTES); ?>)</span>
+                    <?php } ?>
+                </td>
+            </tr>
+
             <tr>
                 <td class="right">Usable</td>
                 <td>

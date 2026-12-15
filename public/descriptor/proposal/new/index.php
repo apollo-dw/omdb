@@ -10,8 +10,10 @@
 
     $name = "";
     $shortDescription = "";
+    $longDescription = "";
     $parentId = "";
     $usable = "1";
+    $mode = null;
 
     if ($isEdit) {
         $stmt = $conn->prepare("SELECT * FROM `descriptors` WHERE DescriptorID = ?");
@@ -25,6 +27,7 @@
             $longDescription = htmlspecialchars($descriptor['LongDescription']);
             $parentId = htmlspecialchars($descriptor['ParentID']);
             $usable = $descriptor['Usable'];
+            $mode = $descriptor['Mode'];
         } else {
             echo "<h2>Descriptor not found.</h2>";
             require '../../../footer.php';
@@ -107,6 +110,20 @@
                 </td>
                 <td>
                     <input autocomplete="off" name="ParentDescriptorID" id="ParentDescriptorID" placeholder="46" value="<?php echo $parentId; ?>" maxlength="40" /> <br>
+                </td>
+            </tr>
+            <tr>
+                <td>
+                    <label>Mode:</label><br>
+                </td>
+                <td>
+                    <select name="Mode">
+                        <option value="" <?php echo is_null($mode) ? 'selected' : ''; ?>>All</option>
+                        <option value="0" <?php echo $mode == '0' ? 'selected' : ''; ?>>osu!</option>
+                        <option value="1" <?php echo $mode == '1' ? 'selected' : ''; ?>>osu!taiko</option>
+                        <option value="2" <?php echo $mode == '2' ? 'selected' : ''; ?>>osu!catch</option>
+                        <option value="3" <?php echo $mode == '3' ? 'selected' : ''; ?>>osu!mania</option>
+                    </select><br>
                 </td>
             </tr>
             <tr>

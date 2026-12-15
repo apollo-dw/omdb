@@ -36,7 +36,8 @@
 <h1 id="heading">Descriptors</h1>
 
 <?php
-    $stmt = $conn->prepare("SELECT descriptorID, name, ShortDescription, parentID FROM descriptors");
+    $stmt = $conn->prepare("SELECT descriptorID, name, ShortDescription, parentID FROM descriptors WHERE Mode = ? OR MODE is null");
+    $stmt->bind_param("i", $mode);
     $stmt->execute();
     $result = $stmt->get_result();
     $descriptors = $result->fetch_all(MYSQLI_ASSOC);

@@ -152,7 +152,8 @@ while ($voteRow = $voteResult->fetch_assoc()) {
 		<input type="text" id="searchInput" placeholder="Search...">
 		<div id="descriptorTreePopover" class="popover">
 			<?php
-                $stmt = $conn->prepare("SELECT descriptorID, name, ShortDescription, parentID, Usable FROM descriptors");
+                $stmt = $conn->prepare("SELECT descriptorID, name, ShortDescription, parentID, Usable FROM descriptors WHERE Mode = ? OR Mode IS NULL");
+                $stmt->bind_param("i", $beatmap['Mode']);
                 $stmt->execute();
                 $result = $stmt->get_result();
                 $descriptors = $result->fetch_all(MYSQLI_ASSOC);

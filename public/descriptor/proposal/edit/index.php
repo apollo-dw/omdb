@@ -92,6 +92,20 @@
             </tr>
             <tr>
                 <td>
+                    <label>Mode:</label><br>
+                </td>
+                <td>
+                    <select name="Mode">
+                        <option value="">All</option>
+                        <option value="0">osu!</option>
+                        <option value="1">osu!taiko</option>
+                        <option value="2">osu!catch</option>
+                        <option value="3">osu!mania</option>
+                    </select><br>
+                </td>
+            </tr>
+            <tr>
+                <td>
                     <label for="Usable">Usable descriptor:</label><br>
                 </td>
                 <td>

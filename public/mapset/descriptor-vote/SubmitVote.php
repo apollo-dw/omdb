@@ -12,7 +12,7 @@
     $descriptorID = $_POST["descriptorID"];
     $vote = $_POST["vote"];
 
-    $stmt = $conn->prepare("SELECT BeatmapID FROM beatmaps WHERE BeatmapID = ?;");
+    $stmt = $conn->prepare("SELECT BeatmapID, Mode FROM beatmaps WHERE BeatmapID = ?;");
     $stmt->bind_param('i', $beatmapID);
     $stmt->execute();
     $result = $stmt->get_result();
@@ -22,6 +22,8 @@
         exit();
     }
 
+    $beatmap = $result->fetch_assoc();
+
     $stmt = $conn->prepare("SELECT * FROM descriptors WHERE DescriptorID = ?;");
     $stmt->bind_param('i', $descriptorID);
     $stmt->execute();
@@ -29,6 +31,13 @@
 
     if ($result->num_rows == 0) {
         http_response_code(404);
+        exit();
+    }
+
+    $descriptor = $result->fetch_assoc();
+
+    if ($descriptor['Mode'] !== null && $descriptor['Mode'] !== $beatmap['Mode']) {
+        http_response_code(400);
         exit();
     }
 

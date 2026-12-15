@@ -12,6 +12,7 @@
     $longDescription = $_POST["LongDescription"];
     $parentID = $_POST["ParentDescriptorID"];
     $usable = $_POST["Usable"];
+    $mode = $_POST["Mode"];
     $entryComment = trim($_POST["EntryComment"] ?? "");
 
     $descriptorIdTarget = isset($_POST["DescriptorID"]) && $_POST["DescriptorID"] !== "" ? intval($_POST["DescriptorID"]) : null;
@@ -26,8 +27,8 @@
         $parentID = null;
     }
 
-    $stmt = $conn->prepare("INSERT INTO `descriptor_proposals` (DescriptorID, Name, ShortDescription, LongDescription, ParentID, Usable, Type, ProposerID) VALUES (?, ?, ?, ?, ?, ?, ?, ?);");
-    $stmt->bind_param("issssisi", $descriptorIdTarget, $descriptorName, $shortDescription, $longDescription, $parentID, $usable, $type, $userId);
+    $stmt = $conn->prepare("INSERT INTO `descriptor_proposals` (DescriptorID, Name, ShortDescription, LongDescription, ParentID, Usable, Mode, Type, ProposerID) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);");
+    $stmt->bind_param("isssiiisi", $descriptorIdTarget, $descriptorName, $shortDescription, $longDescription, $parentID, $usable, $mode, $type, $userId);
     $stmt->execute();
     $proposalId = $stmt->insert_id;
     $stmt->close();

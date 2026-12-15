@@ -360,6 +360,7 @@ CREATE TABLE `descriptor_proposals` (
   `Status` enum('pending','approved','denied') NOT NULL DEFAULT 'pending',
   `UpdatedTimestamp` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   `LongDescription` text,
+  `Mode` tinyint unsigned default null,
   PRIMARY KEY (`ProposalID`)
 ) ENGINE=InnoDB AUTO_INCREMENT=68 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
@@ -396,6 +397,7 @@ CREATE TABLE `descriptors` (
   `ParentID` int DEFAULT NULL,
   `Usable` tinyint(1) NOT NULL DEFAULT '1',
   `LongDescription` text,
+  `Mode` tinyint unsigned default null,
   PRIMARY KEY (`DescriptorID`),
   UNIQUE KEY `descriptors_pk2` (`Name`)
 ) ENGINE=InnoDB AUTO_INCREMENT=95 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
