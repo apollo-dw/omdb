@@ -13,13 +13,24 @@
         exit();
     }
 
+    $stmt = $conn->prepare("
+        SELECT COUNT(*) AS total_custom_maps
+        FROM tournament_maps tm
+        INNER JOIN tournaments t ON tm.TournamentID = t.TournamentID
+        WHERE t.SeriesID = ? AND tm.IsCustom = 1;
+    ");
+    $stmt->bind_param("i", $seriesId);
+    $stmt->execute();
+    $customMapCount = (int) $stmt->get_result()->fetch_assoc()['total_custom_maps'];
+    $stmt->close();
+
     $PageTitle = $series["Name"];
     require "../../header.php";
 ?>
 
 <h1><?php echo safe_htmlspecialchars($series["Name"]); ?></h1>
 <span class="subText copyable" style="float: right;">[TournamentSeries<?php echo $seriesId; ?>]</span>
-<span class="subText"><?php echo safe_htmlspecialchars($series["Acronym"]); ?></span>
+<span class="subText"><?php echo safe_htmlspecialchars($series["Acronym"]); ?> // <?php echo $customMapCount; ?> custom maps</span>
 <hr>
 
 <?php

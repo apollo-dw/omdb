@@ -38,7 +38,6 @@
     foreach ($allSeries as $series) {
         ?>
         <div class="alternating-bg" style="padding: 1em; box-sizing: content-box;">
-            #<?php echo safe_htmlspecialchars($series["SeriesID"]); ?> -
             <a href="./?id=<?php echo safe_htmlspecialchars($series["SeriesID"]); ?>">
                 <?php echo safe_htmlspecialchars($series["Name"]); ?>
             </a>
