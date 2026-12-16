@@ -152,6 +152,20 @@
         $isUserBlacklisted = true;
     }
 
+    $globalYearAverages = [];
+    $globalStmt = $conn->query("
+        SELECT
+            YEAR(`date`) AS RatingYear,
+            AVG(Score) AS GlobalAverage
+        FROM ratings
+        WHERE Score IS NOT NULL
+        GROUP BY YEAR(`date`)
+    ");
+    while ($gRow = $globalStmt->fetch_assoc()) {
+        $globalYearAverages[(int)$gRow['RatingYear']] = (float)$gRow['GlobalAverage'];
+    }
+    $globalStmt->close();
+
 ?>
 
 <style>
@@ -715,6 +729,136 @@ foreach ($beatmapRows as $row) {
 				<span class="subText" style="width:100%;">Rating Distribution</span>
 				<?php
             }
+            ?>
+		</div>
+		<div class="flex-child diffBox" style="width:0;text-align:center;">
+            <?php
+                $stmt = $conn->prepare("
+                    SELECT
+                        YEAR(`date`) AS RatingYear,
+                        AVG(Score) AS AverageScore,
+                        COUNT(*) AS RatingCount
+                    FROM ratings
+                    WHERE BeatmapID = ?
+                    AND Score IS NOT NULL
+                    GROUP BY YEAR(`date`)
+                    ORDER BY RatingYear ASC
+                ");
+                $stmt->bind_param("i", $row['BeatmapID']);
+                $stmt->execute();
+                $trendResult = $stmt->get_result();
+
+                $validYears = [];
+                while ($trendRow = $trendResult->fetch_assoc()) {
+                    if ((int)$trendRow['RatingCount'] >= 3) {
+                        $year = (int)$trendRow['RatingYear'];
+                        $mapAvg = (float)$trendRow['AverageScore'];
+                        $globalAvg = $globalYearAverages[$year] ?? $mapAvg;
+
+                        $validYears[$year] = [
+                            'MapAverage' => $mapAvg,
+                            'Delta' => round($mapAvg - $globalAvg, 2),
+                        ];
+                    }
+                }
+                $stmt->close();
+
+                if (count($validYears) >= 2 && !$blackListed) {
+                    $firstValidYear = min(array_keys($validYears));
+                    $lastValidYear = max(array_keys($validYears));
+
+                    $ratingTrends = [];
+                    $lastValidTrend = null;
+
+                    for ($year = $firstValidYear; $year <= $lastValidYear; $year++) {
+                        if (isset($validYears[$year])) {
+                            $lastValidTrend = $validYears[$year];
+                        }
+
+                        $ratingTrends[] = [
+                            'RatingYear' => $year,
+                            'Delta' => $lastValidTrend['Delta'],
+                        ];
+                    }
+
+                    $svgW = 200;
+                    $svgH = 50;
+                    $padX = 8;
+                    $padY = 6;
+                    $plotW = $svgW - ($padX * 2);
+                    $plotH = $svgH - ($padY * 2);
+
+                    $deltas = array_column($ratingTrends, 'Delta');
+                    $rawMin = min($deltas);
+                    $rawMax = max($deltas);
+
+                    $minScale = floor((($rawMin - 0.05) + 1e-9) * 10) / 10;
+                    $maxScale = ceil((($rawMax + 0.05) - 1e-9) * 10) / 10;
+                    $scaleRange = round($maxScale - $minScale, 2);
+
+                    $zeroLineY = null;
+                    if ($scaleRange > 0 && $minScale <= 0 && $maxScale >= 0) {
+                        $zeroNormalized = (0.0 - $minScale) / $scaleRange;
+                        $zeroLineY = round($padY + $plotH - ($zeroNormalized * $plotH), 1);
+                    }
+
+                    $count = count($ratingTrends);
+                    $points = [];
+                    $polylineCoords = [];
+
+                    foreach ($ratingTrends as $i => $trend) {
+                        $year = $trend['RatingYear'];
+                        $delta = $trend['Delta'];
+
+                        $x = $padX + ($i / ($count - 1)) * $plotW;
+
+                        $normalized = ($scaleRange > 0) ? ($delta - $minScale) / $scaleRange : 0.5;
+                        $y = $padY + $plotH - ($normalized * $plotH);
+
+                        $xRounded = round($x, 1);
+                        $yRounded = round($y, 1);
+
+                        $polylineCoords[] = "{$xRounded},{$yRounded}";
+
+                        $formattedDelta = ($delta > 0 ? '+' : '') . number_format($delta, 2);
+
+                        $points[] = [
+                            'xPct' => round(($x / $svgW) * 100, 2),
+                            'yPct' => round(($y / $svgH) * 100, 2),
+                            'year' => $year,
+                            'delta' => $formattedDelta,
+                        ];
+                    }
+                    ?>
+                    <div class="mapsetRatingTrend">
+                        <svg viewBox="0 0 <?php echo $svgW; ?> <?php echo $svgH; ?>" preserveAspectRatio="none" class="ratingTrendSvg">
+                            <line x1="0" y1="<?php echo $padY; ?>" x2="<?php echo $svgW; ?>" y2="<?php echo $padY; ?>" class="ratingTrendGrid" />
+                            <line x1="0" y1="<?php echo $svgH / 2; ?>" x2="<?php echo $svgW; ?>" y2="<?php echo $svgH / 2; ?>" class="ratingTrendGrid" />
+                            <line x1="0" y1="<?php echo $svgH - $padY; ?>" x2="<?php echo $svgW; ?>" y2="<?php echo $svgH - $padY; ?>" class="ratingTrendGrid" />
+
+                            <?php if ($zeroLineY !== null) { ?>
+                                <line x1="0" y1="<?php echo $zeroLineY; ?>" x2="<?php echo $svgW; ?>" y2="<?php echo $zeroLineY; ?>" class="ratingTrendZeroLine" />
+                            <?php } ?>
+
+                            <polyline
+                                fill="none"
+                                points="<?php echo implode(' ', $polylineCoords); ?>"
+                                class="ratingTrendLine"
+                            />
+                        </svg>
+
+                        <?php foreach ($points as $pt) { ?>
+                            <div class="tooltip-wrapper ratingTrendPointWrapper" style="left: <?php echo $pt['xPct']; ?>%; top: <?php echo $pt['yPct']; ?>%;">
+                                <div class="ratingTrendPoint"></div>
+                                <div class="tooltip-box">
+                                    <?php echo $pt['year']; ?>: <?php echo $pt['delta']; ?>
+                                </div>
+                            </div>
+                        <?php } ?>
+                    </div>
+                    <span class="subText" style="width:100%;">Rating Trend</span>
+                    <?php
+                }
             ?>
 		</div>
 		<div class="flex-child diffBox" style="text-align:right;width:25%;">

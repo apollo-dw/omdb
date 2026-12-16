@@ -916,6 +916,73 @@ button.blocked:hover {
 .mapsetRankingDistributionBar:hover {
     background-color: rgba(125, 125, 125, 0.66);
 }
+.mapsetRatingTrend {
+    position: relative;
+    width: 100%;
+    height: 1.5rem;
+    margin: 0;
+}
+
+.ratingTrendSvg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    overflow: visible;
+}
+
+.ratingTrendGrid {
+    stroke: rgba(125, 125, 125, 0.25);
+    stroke-width: 1;
+    vector-effect: non-scaling-stroke;
+}
+
+.ratingTrendLine {
+    stroke: rgba(165, 165, 165, 0.55);
+    stroke-width: 1.75;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+    vector-effect: non-scaling-stroke;
+}
+
+.mapsetRatingTrend .tooltip-wrapper.ratingTrendPointWrapper {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    width: 10px;
+    height: 10px;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    z-index: 2;
+}
+
+.ratingTrendPoint {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background-color: var(--main-theme-link-color);
+}
+
+.mapsetRatingTrend .tooltip-wrapper.ratingTrendPointWrapper:hover {
+    z-index: 10;
+}
+
+.mapsetRatingTrend
+    .tooltip-wrapper.ratingTrendPointWrapper:hover
+    .ratingTrendPoint {
+    transform: scale(1.5);
+}
+
+.ratingTrendZeroLine {
+    stroke: rgba(255, 255, 255, 0.35);
+    stroke-width: 1;
+    stroke-dasharray: 3, 3;
+    vector-effect: non-scaling-stroke;
+}
 
 .commentContainer {
     background-color: var(--main-theme-color);
