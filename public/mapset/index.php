@@ -751,11 +751,11 @@ foreach ($beatmapRows as $row) {
                 $validYears = [];
                 while ($trendRow = $trendResult->fetch_assoc()) {
                     if ((int)$trendRow['RatingCount'] >= 3) {
-                        $year = (int)$trendRow['RatingYear'];
+                        $trendYear = (int)$trendRow['RatingYear'];
                         $mapAvg = (float)$trendRow['AverageScore'];
-                        $globalAvg = $globalYearAverages[$year] ?? $mapAvg;
+                        $globalAvg = $globalYearAverages[$trendYear] ?? $mapAvg;
 
-                        $validYears[$year] = [
+                        $validYears[$trendYear] = [
                             'MapAverage' => $mapAvg,
                             'Delta' => round($mapAvg - $globalAvg, 2),
                         ];
@@ -770,13 +770,13 @@ foreach ($beatmapRows as $row) {
                     $ratingTrends = [];
                     $lastValidTrend = null;
 
-                    for ($year = $firstValidYear; $year <= $lastValidYear; $year++) {
-                        if (isset($validYears[$year])) {
-                            $lastValidTrend = $validYears[$year];
+                    for ($trendYear = $firstValidYear; $trendYear <= $lastValidYear; $trendYear++) {
+                        if (isset($validYears[$trendYear])) {
+                            $lastValidTrend = $validYears[$trendYear];
                         }
 
                         $ratingTrends[] = [
-                            'RatingYear' => $year,
+                            'RatingYear' => $trendYear,
                             'Delta' => $lastValidTrend['Delta'],
                         ];
                     }
@@ -807,7 +807,7 @@ foreach ($beatmapRows as $row) {
                     $polylineCoords = [];
 
                     foreach ($ratingTrends as $i => $trend) {
-                        $year = $trend['RatingYear'];
+                        $trendYear = $trend['RatingYear'];
                         $delta = $trend['Delta'];
 
                         $x = $padX + ($i / ($count - 1)) * $plotW;
@@ -825,7 +825,7 @@ foreach ($beatmapRows as $row) {
                         $points[] = [
                             'xPct' => round(($x / $svgW) * 100, 2),
                             'yPct' => round(($y / $svgH) * 100, 2),
-                            'year' => $year,
+                            'year' => $trendYear,
                             'delta' => $formattedDelta,
                         ];
                     }
