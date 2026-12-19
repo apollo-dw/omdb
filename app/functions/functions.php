@@ -6,6 +6,7 @@
     include_once 'customthemes.php';
     include_once 'discord.php';
     include_once 'osu.php';
+    include_once 'components/frontpage.php';
     include_once 'recommendations/index.php';
     include_once 'filter/helpers.php';
     include_once 'external/Parsedown.php';
