@@ -1,5 +1,5 @@
 <?php
-    function RenderFrontPageRatings (mysqli $conn, int $userId, int $mode, mixed $motd) {
+    function RenderFrontPageRatings(mysqli $conn, int $userId, int $mode, mixed $motd) {
         if ($userId !== -1) {
             $stmt = $conn->prepare("
                 SELECT r.*, b.DifficultyName, b.SetID, m.Username
@@ -108,6 +108,7 @@
             'news'                => true,
             'review'              => true,
             'forum_post'          => true,
+            'featured_review'     => true,
         ];
 
         $opts = array_replace($defaults, $options);
@@ -133,6 +134,63 @@
             $row = $stmt->get_result()->fetch_row();
             $onlyFriends = $row !== null ? (int) $row[0] : 0;
             $stmt->close();
+        }
+
+        if ($opts['featured_review']) {
+            $stmt = $conn->prepare("
+                SELECT r.ReviewID, r.UserID, r.SetID, r.Comment, r.date, m.Username, bs.Artist, bs.Title
+                FROM reviews r
+                LEFT JOIN mappernames m ON m.UserID = r.UserID
+                LEFT JOIN beatmapsets bs ON bs.SetID = r.SetID
+                WHERE r.FeaturedTimestamp IS NOT NULL
+                ORDER BY r.FeaturedTimestamp DESC
+                LIMIT 1;");
+            $stmt->execute();
+            $featuredReview = $stmt->get_result()->fetch_assoc();
+            $stmt->close();
+
+            if ($featuredReview) {
+                ?>
+                <div class="flex-container commentContainer" style="width:100%;border:3px dotted var(--main-theme-color-darker);box-sizing:border-box">
+                    <div class="flex-container flex-child commentHeader">
+                        <div class="flex-child" style="height:24px;width:24px;">
+                            <a href="/profile/<?php echo $featuredReview["UserID"]; ?>"><img class="square-thumb" src="https://s.ppy.sh/a/<?php echo $featuredReview["UserID"]; ?>" style="height:24px;width:24px;" title="<?php echo safe_htmlspecialchars($featuredReview["Username"], ENT_QUOTES); ?>"/></a>
+                        </div>
+                        <div class="flex-child">
+                            <a href="/profile/<?php echo $featuredReview["UserID"]; ?>"><?php echo safe_htmlspecialchars($featuredReview["Username"], ENT_QUOTES); ?></a>  on <a href="../../mapset/<?php echo $featuredReview["SetID"]; ?>"><?php echo safe_htmlspecialchars("${featuredReview["Artist"]} - ${featuredReview["Title"]}", ENT_QUOTES); ?></a>
+                            <span class="badge" style="background-color: #c6c69f;" title="Featured">Featured Review</span>
+                        </div>
+                        <div class="flex-child" style="margin-left:auto;">
+                            <?php RenderHumanTime($featuredReview["date"]); ?>
+                        </div>
+                    </div>
+                    <div class="flex-child comment" style="min-width:0;overflow: hidden;width: 100%; padding-bottom: 1em;">
+                        <div>
+                            <a href="../../mapset/<?php echo $featuredReview["SetID"]; ?>"><img src="https://b.ppy.sh/thumb/<?php echo $featuredReview["SetID"]; ?>l.jpg" class="diffThumb" onerror="this.onerror=null; this.src='/assets/img/missing-map-thumbnail.png';" style="height:78px;width:78px;float:left;margin:0.5rem;"></a>
+                        </div>
+                        <?php
+                            $normalized = str_replace("\r\n", "\n", trim($featuredReview["Comment"] ?? ''));
+                            $paragraphs = explode("\n", $normalized);
+                            $twoParagraphs = implode("\n", array_slice($paragraphs, 0, 3));
+
+                            $isTruncated = count($paragraphs) > 2 || mb_strlen($twoParagraphs) > 600;
+                            $previewText = mb_strimwidth($twoParagraphs, 0, 600, '...');
+                        ?>
+
+                        <p>
+                            <?php echo ParseCommentLinks($conn, $previewText); ?>
+                            <?php if ($isTruncated) { ?>
+                                <br>
+                                <div style="float:right;">
+                                    <a href="review/<?php echo $featuredReview['ReviewID']; ?>">read more</a>
+                                </div>
+                            <?php } ?>
+                        </p>
+                    </div>
+                </div>
+                <div></div>
+                <?php
+            }
         }
 
         $visibilitySql = "

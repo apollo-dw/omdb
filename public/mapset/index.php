@@ -216,7 +216,11 @@
 
 <h1><a target="_blank" rel="noopener noreferrer" href="https://osu.ppy.sh/s/<?php echo $sampleRow['SetID']; ?>"><?php echo safe_htmlspecialchars($sampleRow['Artist'] . " - " . $sampleRow['Title'], ENT_QUOTES) ?></a></h1>
 <span class="subText copyable" style="float: right;">[Mapset<?php echo $sampleRow['SetID']; ?>]</span>
-<span class="subText">by <a href="/profile/<?php echo $sampleRow['CreatorID']; ?>"><?php echo safe_htmlspecialchars($sampleRow['CreatorName'] ?? $sampleRow['Username'] ?? GetUserNameFromId($sampleRow['CreatorID'], $conn), ENT_QUOTES); ?></a></span>
+<span class="subText">
+    by
+    <a href="/profile/<?php echo $sampleRow['CreatorID']; ?>"><img class="square-thumb" src="https://s.ppy.sh/a/<?php echo $sampleRow['CreatorID']; ?>" style="height:24px;width:24px;" title="<?php echo safe_htmlspecialchars(GetUserNameFromId($sampleRow['CreatorID'], $conn), ENT_QUOTES); ?>"/></a>
+    <a href="/profile/<?php echo $sampleRow['CreatorID']; ?>"><?php echo safe_htmlspecialchars($sampleRow['CreatorName'] ?? $sampleRow['Username'] ?? GetUserNameFromId($sampleRow['CreatorID'], $conn), ENT_QUOTES); ?></a>
+</span>
 <hr>
 
 <div class="flex-container column-when-mobile-container">
@@ -1352,7 +1356,11 @@ foreach ($beatmapRows as $row) {
                     u.IsPatron,
                     u.IsPrivate,
                     rat.Score,
-                    b.DifficultyName
+                    b.DifficultyName,
+                    (
+                        r.FeaturedTimestamp IS NOT NULL
+                        AND r.FeaturedTimestamp = (SELECT MAX(FeaturedTimestamp) FROM `reviews`)
+                    ) AS IsFeatured
                 FROM `reviews` r
                 LEFT JOIN `users` u
                     ON r.UserID = u.UserID
@@ -1474,6 +1482,12 @@ foreach ($beatmapRows as $row) {
                                     <?php
                                 }
 
+                                if ($row["IsFeatured"]) {
+                                    ?>
+                                    <span class="badge" style="background-color: #c6c69f;" title="Featured">Featured</span>
+                                    <?php
+                                }
+
                                 if ($row["IsPrivate"]) {
                                     ?>
                                     <span class="tooltip-wrapper">
@@ -1494,6 +1508,9 @@ foreach ($beatmapRows as $row) {
                         <div class="flex-child" style="margin-left:auto;">
                             <?php
                             if ($loggedIn && $isModerator) { ?>
+                                <i class="icon-star featureReview" style="color:#ff0;cursor: pointer;" value="<?php echo $row["ReviewID"]; ?>"></i>
+                            <?php }
+                            if ($loggedIn && $isModerator) { ?>
                                 <i class="icon-comment convertReview" style="color:#f94141;cursor: pointer;" value="<?php echo $row["ReviewID"]; ?>"></i>
                             <?php }
                             if ($row["UserID"] == $userId || $isModerator) { ?>
@@ -1506,6 +1523,7 @@ foreach ($beatmapRows as $row) {
 						<?php
                             echo "<p>" . ParseCommentLinks($conn, $row["Comment"]) . "</p>";
                         ?>
+                            <span class='subText copyable'>[Review<?php echo $row["ReviewID"]; ?>]</span>
                             <div class="tooltip-wrapper" style="float:right;">
                                 <span class="subText">[<?php echo $reviewHeartCount; ?>]</span>
 
@@ -1680,6 +1698,26 @@ foreach ($beatmapRows as $row) {
         };
 
         xhttp.open("POST", "ConvertReview.php", true);
+        xhttp.setRequestHeader("Content-type", "application/x-www-form-urlencoded");
+        xhttp.send("sID=" + <?php echo $sampleRow["SetID"]; ?> + "&rID=" + $this.attr('value'));
+    });
+
+    $(".featureReview").click(function(event){
+        var $this = $(this);
+
+        if (!confirm("Are you sure you want to feature this review?")) {
+            return;
+        }
+
+        var xhttp = new XMLHttpRequest();
+        xhttp.onreadystatechange = function() {
+            if (this.readyState == 4 && this.status == 200) {
+                console.log(this.responseText);
+                location.reload();
+            }
+        };
+
+        xhttp.open("POST", "FeatureReview.php", true);
         xhttp.setRequestHeader("Content-type", "application/x-www-form-urlencoded");
         xhttp.send("sID=" + <?php echo $sampleRow["SetID"]; ?> + "&rID=" + $this.attr('value'));
     });

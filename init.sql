@@ -665,6 +665,7 @@ CREATE TABLE `reviews` (
   `BeatmapID` mediumint unsigned NOT NULL,
   `Comment` text,
   `date` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  `FeaturedTimestamp` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`ReviewID`),
   UNIQUE KEY `unique_review` (`UserID`,`SetID`),
   KEY `idx_date_user_set` (`date`,`UserID`,`SetID`)

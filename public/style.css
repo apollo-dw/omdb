@@ -460,7 +460,7 @@ input[type="checkbox"].hamburgerToggle {
 }
 
 .scroll-panel {
-    height: 36em;
+    height: 40em;
     overflow-y: auto;
     position: relative;
 }
