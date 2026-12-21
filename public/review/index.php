@@ -85,19 +85,51 @@
         <p><?php echo ParseCommentLinks($conn, $review["Comment"]); ?></p>
         <span class='subText copyable'>[Review<?php echo $review["ReviewID"]; ?>]</span>
         <div style="float:right;">
-            <span class="subText">[<?php echo $reviewHeartCount; ?>]</span>
+            <div class="tooltip-wrapper" style="float:right;">
+                <span class="subText">[<?php echo $reviewHeartCount; ?>]</span>
 
-            <i
-                style="cursor: pointer;"
-                id="review-heart"
-                class="icon-heart<?php if (!$userHasLikedReview) {
-                    echo "-empty";
-                } ?>"
-                value="<?php echo $review["ReviewID"]; ?>"
-            ></i>
+                <?php if ($loggedIn) { ?>
+                    <i
+                        style="cursor: pointer;"
+                        id="review-heart"
+                        class="icon-heart<?php if (!$userHasLikedReview) {
+                            echo "-empty";
+                        } ?>"
+                        value="<?php echo $review["ReviewID"]; ?>"
+                    ></i>
+                <?php } else { ?>
+                    <i class="icon-heart-empty"></i>
+                <?php } ?>
+
+                <?php if ($heartedUsernamesString) { ?>
+                    <div class="tooltip-box">
+                        <?php echo $heartedUsernamesString; ?>
+                    </div>
+                <?php } ?>
+            </div>
         </div>
     </div>
 </div>
+
+<script>
+    $('#review-heart').on('click', function() {
+        var $this = $(this);
+        $.ajax({
+            type: 'POST',
+            url: '../mapset/HeartReview.php',
+            data: { rID:  $this.attr('value') },
+            dataType: 'json',
+            success: function(response) {
+                if (response.state === 1) {
+                    $('#review-heart').removeClass('icon-heart-empty').addClass('icon-heart');
+                } else if (response.state === 0) {
+                    $('#review-heart').removeClass('icon-heart').addClass('icon-heart-empty');
+                }
+            }
+        });
+    });
+</script>
+
 <?php
     require '../footer.php';
 ?>
