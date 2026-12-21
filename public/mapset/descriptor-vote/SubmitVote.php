@@ -115,11 +115,27 @@
         $downvoteUsernames[] = $row['Username'];
     }
 
+    $stmt = $conn->prepare("SELECT Vote FROM descriptor_votes WHERE BeatmapID = ? AND UserID = ? AND DescriptorID = ?;");
+    $stmt->bind_param('iii', $beatmapID, $userId, $descriptorID);
+    $stmt->execute();
+    $uvRow = $stmt->get_result()->fetch_assoc();
+    $userVote = $uvRow ? (int)$uvRow['Vote'] : null;
+
     $response = array(
         'upvotes' => $voteData['upvotes'],
         'downvotes' => $voteData['downvotes'],
         'upvoteUsernames' => $upvoteUsernames,
-        'downvoteUsernames' => $downvoteUsernames
+        'downvoteUsernames' => $downvoteUsernames,
+        'userVote' => $userVote,
+        'beatmaps' => array(
+            (string)$beatmapID => array(
+                'upvotes' => $voteData['upvotes'],
+                'downvotes' => $voteData['downvotes'],
+                'upvoteUsernames' => $upvoteUsernames,
+                'downvoteUsernames' => $downvoteUsernames,
+                'userVote' => $userVote
+            )
+        )
     );
 
     echo json_encode($response);
