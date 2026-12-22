@@ -13,7 +13,8 @@
             bs.Artist,
             bs.Title,
             bs.CreatorName,
-            bs.CreatorID
+            bs.CreatorID,
+            bs.DateRanked
         FROM beatmap_descriptors bd
         JOIN beatmaps b
             ON b.BeatmapID = bd.BeatmapID
@@ -36,8 +37,9 @@
             bs.Artist,
             bs.Title,
             bs.CreatorName,
-            bs.CreatorID
-        ORDER BY b.ChartRank IS NULL ASC, b.ChartRank ASC, b.Rating DESC
+            bs.CreatorID,
+            bs.DateRanked
+        ORDER BY bs.DateRanked, b.ChartRank IS NULL ASC, b.ChartRank ASC, b.Rating DESC
     ");
 
     $stmt->execute();
@@ -93,6 +95,7 @@
 
     <div class="flex-child" style="flex: 1 1 1;">
         <span class="subText">
+            Date: <span style="color:white;font-weight:bold;"><?php echo $row['DateRanked'] !== null ? date("Y-m-d", strtotime($row['DateRanked'])) : 'N/A'; ?></span><br>
             ChartRank: <span style="color:white;font-weight:bold;"><?php echo $row['ChartRank'] !== null ? '#' . (int)$row['ChartRank'] : 'N/A'; ?></span><br>
             Rating: <span style="color:white;font-weight:bold;"><?php echo $row['Rating'] !== null ? number_format((float)$row['Rating'], 2) : 'N/A'; ?></span>
         </span>
