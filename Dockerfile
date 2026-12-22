@@ -1,9 +1,6 @@
-FROM php:8.1.2-apache
-ENV APACHE_DOCUMENT_ROOT /var/www/html/public
+FROM php:8.2.35-apache-bookworm
 
-RUN printf 'deb http://archive.debian.org/debian bullseye main\n' > /etc/apt/sources.list \
-    && rm -f /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources \
-    && echo 'Acquire::Check-Valid-Until "false";' > /etc/apt/apt.conf.d/99no-check-valid-until
+ENV APACHE_DOCUMENT_ROOT /var/www/html/public
 
 RUN sed -ri -e 's!/var/www/html!${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/sites-available/*.conf
 RUN sed -ri -e 's!/var/www/html!${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/apache2.conf /etc/apache2/conf-available/*.conf
