@@ -234,7 +234,7 @@ $mapsJson = json_encode($difficulties);
                     <div style="margin-right: 1em;">
                         <label>
                             Add nominator:
-                            <input id="add-mapper-input-set" type="text" onkeypress="return event.keyCode != 13;" > <br>
+                            <input id="add-mapper-input-set" type="text" onkeydown="if(event.key === 'Enter') { event.preventDefault(); document.getElementById('add-mapper-btn-set').click(); }" > <br>
                             <button type="button" id="add-mapper-btn-set" onclick="addMapperItem(this)" style="float:right;">Add</button>
                         </label>
                     </div>
@@ -262,7 +262,7 @@ $mapsJson = json_encode($difficulties);
 					<div style="margin-right: 1em;">
 						<label>
 							Add user:
-							<input id="add-credit-input-set" type="text" onkeypress="return event.keyCode != 13;"> <br>
+							<input id="add-credit-input-set" type="text" onkeydown="if(event.key === 'Enter') { event.preventDefault(); document.getElementById('add-credit-btn-set').click(); }"> <br>
 							<button type="button" id="add-credit-btn-set" onclick="addCreditItem(this)" style="float:right;">Add</button>
 						</label>
 					</div>
@@ -432,7 +432,7 @@ foreach ($difficulties as $beatmapID => $difficulty) {
                 <div style="margin-right: 1em;">
                     <label>
                         Add mapper ID:
-                        <input id="add-mapper-input-<?php echo $beatmapID; ?>" type="text" onkeypress="return event.keyCode != 13;" /> <br> <br>
+                        <input id="add-mapper-input-<?php echo $beatmapID; ?>" type="text" onkeydown="if(event.key === 'Enter') { event.preventDefault(); document.getElementById('add-mapper-btn-<?php echo $beatmapID; ?>').click(); }" /> <br> <br>
                         <button type="button" id="backfill-btn-<?php echo $beatmapID; ?>" onclick="fetchCreatorsFromOsu(this)" >Fetch from osu!</button> <button type="button" id="add-mapper-btn-<?php echo $beatmapID; ?>" onclick="addMapperItem(this)" style="float:right;">Add</button>
                     </label>
                 </div>

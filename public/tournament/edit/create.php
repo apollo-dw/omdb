@@ -234,10 +234,22 @@
 				<div class="flex-container">
 					<div style="margin-right: 1em;">
 						<label>
-							Add user:
-							<input id="add-credit-input" type="text" onkeypress="return event.keyCode != 13;"> <br>
-							<button type="button" id="add-credit-btn" onclick="addCreditItem(this)" style="float:right;">Add</button>
+							Add user: <br>
+							<input id="add-credit-input" type="text" placeholder="User ID / username" onkeydown="if(event.key === 'Enter') { event.preventDefault(); document.getElementById('add-credit-btn').click(); }">
+
+                            <button type="button" id="add-credit-btn"
+                                onclick="addCreditItem(this)" style="float:right;">
+                                Add
+                            </button>
+                            <br>
 						</label>
+                        <select class="roles-select" id="credit-role-select">
+                            <?php foreach ($roles as $role) { ?>
+                                <option value="<?php echo safe_htmlspecialchars($role, ENT_QUOTES); ?>">
+                                    <?php echo safe_htmlspecialchars($role, ENT_QUOTES); ?>
+                                </option>
+                            <?php } ?>
+                        </select>
 					</div>
 					<div style="flex-grow: 1;">
 						<ul class="mapperList creditList">
@@ -865,8 +877,9 @@
     const roles = <?php echo $rolesJson; ?>;
 
     function addCreditItem(button) {
-        const input = $(`#add-credit-input`);
+        const input = $("#add-credit-input");
         const value = input.val().trim();
+        const selectedRole = $("#credit-role-select").val();
         const list = $(button).closest(".flex-container").find(".mapperList");
 
         if (value !== '') {
@@ -880,7 +893,7 @@
                     if (success) {
                         let options = '';
                         roles.forEach(function(role) {
-                            options += `<option value="${role}">${role}</option>`;
+                            options += `<option value="${role}" ${role === selectedRole ? 'selected' : ''}>${role}</option>`;
                         });
 
                         const listItem = `
@@ -889,10 +902,10 @@
                                 ${username}
                                 <span class='subText mapperid'>${id}</span>
                                 <select class='roles-select'>
-                                <option value="" selected disabled>Select role</option>
-                                ${options}
+                                    ${options}
                                 </select>
                             </li>`;
+
                         list.append(listItem);
                         input.val('');
                     }
