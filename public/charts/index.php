@@ -313,6 +313,7 @@
     function loadFilter(filterData) {
         currentPayload = JSON.parse(filterData);
         page = 1;
+        window.setOmdbFilterPayload(currentPayload);
         updateChart(currentPayload, page);
     }
 
