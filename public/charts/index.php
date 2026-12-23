@@ -86,8 +86,49 @@
                 Update chart
             </button>
         </div>
-        <div class="chart-info">
-            <span>Info</span>
+
+        <?php
+            if ($loggedIn) {
+        ?>
+        <div id="saved-filters">
+            <b>Saved Filters</b>
+            <hr>
+            <div style="background-color: var(--main-theme-color); padding: 0.5em; text-align: center; cursor: pointer;" onClick="saveCurrentFilter()">
+                <i class='icon-plus'></i> Save current filter
+            </div>
+
+            <div id="filter-list" style="display: flex; flex-direction: column; gap: 0.5em; margin-top: 0.5em;">
+                <?php
+                    $stmt = $conn->prepare("SELECT FilterID, Filter, Name, IsDefault FROM chart_filters WHERE UserID = ? ORDER BY CreatedAt DESC");
+                    $stmt->bind_param("i", $userId);
+                    $stmt->execute();
+                    $result = $stmt->get_result();
+                    while ($row = $result->fetch_assoc()) {
+                        $filterIsDefault = $row['IsDefault'] == 1;
+                        ?>
+                        <div style="display: flex; background-color: var(--main-theme-color-darker); padding: 0.5em; cursor: pointer;" onClick="loadFilter('<?php echo safe_htmlspecialchars($row['Filter'], ENT_QUOTES, 'UTF-8'); ?>')">
+                            <?php echo safe_htmlspecialchars($row['Name'], ENT_QUOTES, 'UTF-8'); ?>
+                            <div style="display: flex; gap: 1em; margin-left: auto;">
+                                <div style="float: right; cursor: pointer;" onClick="makeDefault('<?php echo safe_htmlspecialchars($row['FilterID'], ENT_QUOTES, 'UTF-8'); ?>'); event.stopPropagation();">
+                                    <i class='default-filter-icon icon-home' <?php if (!$filterIsDefault) echo "style='opacity: 0.5;'"; ?>></i>
+                                </div>
+                                <div style="float: right; cursor: pointer;" onClick="deleteFilter('<?php echo safe_htmlspecialchars($row['FilterID'], ENT_QUOTES, 'UTF-8'); ?>', '<?php echo safe_htmlspecialchars($row['Name'], ENT_QUOTES, 'UTF-8'); ?>'); event.stopPropagation();">
+                                    <i class='icon-trash'></i>
+                                </div>
+                            </div>
+                        </div>
+                        <?php
+                    }
+                    $stmt->close();
+                ?>
+            </div>
+        </div>
+        <?php
+            }
+        ?>
+
+        <div id="chart-info" style="margin-top: 0.5em;">
+            <b>Info</b>
             <hr>
             The chart is based on an implementation of the Bayesian average method. It updates <b>once every day.</b><br><br>
             The next update will happen in <span id="updateText">---</span><br><br>
@@ -267,6 +308,95 @@
         if (textElement) {
             textElement.textContent = `${hoursRemaining} ${hoursText}, ${minutesRemaining} ${minutesText}, ${secondsRemaining} ${secondsText}`;
         }
+    }
+
+    function loadFilter(filterData) {
+        currentPayload = JSON.parse(filterData);
+        page = 1;
+        updateChart(currentPayload, page);
+    }
+
+    function saveCurrentFilter() {
+        window.openModal({
+            title: "Save current filter",
+            body: `
+                <label for="filterName">Filter Name:</label>
+                <input type="text" id="filterName" name="filterName" maxlength="50" placeholder="Enter filter name">
+
+            `,
+            footer: `
+              <button type="button" onclick="closeModal()">No</button>
+              <button type="button" onclick="saveFilter()">Yes</button>
+            `,
+        });
+    }
+
+    function saveFilter() {
+        const filterNameInput = document.getElementById('filterName');
+        const filterName = filterNameInput.value.trim();
+
+        if (filterName.length < 3 || filterName.length > 50) {
+            alert("Filter name must be between 3 and 50 characters.");
+            return;
+        }
+
+        const payload = currentPayload || window.getOmdbFilterPayload();
+        const filterData = JSON.stringify(payload);
+
+        const xhr = new XMLHttpRequest();
+        xhr.open("POST", "SaveFilter.php", true);
+        xhr.setRequestHeader("Content-Type", "application/x-www-form-urlencoded");
+        xhr.onreadystatechange = function() {
+            if (xhr.readyState === XMLHttpRequest.DONE) {
+                if (xhr.status === 200) {
+                    closeModal();
+                    location.reload();
+                }
+            }
+        };
+        xhr.send(`filter=${encodeURIComponent(filterData)}&name=${encodeURIComponent(filterName)}`);
+    }
+
+    function deleteFilter(filterId, filterName) {
+        window.openModal({
+            title: "Delete Filter",
+            body: `
+                <p>Are you sure you want to delete ${filterName}?</p>
+            `,
+            footer: `
+              <button type="button" onclick="closeModal()">No</button>
+              <button type="button" onclick="confirmDeleteFilter(${filterId})">Yes</button>
+            `,
+        });
+    }
+
+    function confirmDeleteFilter(filterId) {
+        const xhr = new XMLHttpRequest();
+        xhr.open("POST", "DeleteFilter.php", true);
+        xhr.setRequestHeader("Content-Type", "application/x-www-form-urlencoded");
+        xhr.onreadystatechange = function() {
+            if (xhr.readyState === XMLHttpRequest.DONE) {
+                if (xhr.status === 200) {
+                    closeModal();
+                    location.reload();
+                }
+            }
+        };
+        xhr.send(`id=${encodeURIComponent(filterId)}`);
+    }
+
+    function makeDefault(filterId) {
+        const xhr = new XMLHttpRequest();
+        xhr.open("POST", "SetFilterToDefault.php", true);
+        xhr.setRequestHeader("Content-Type", "application/x-www-form-urlencoded");
+        xhr.onreadystatechange = function() {
+            if (xhr.readyState === XMLHttpRequest.DONE) {
+                if (xhr.status === 200) {
+                    location.reload();
+                }
+            }
+        };
+        xhr.send(`id=${encodeURIComponent(filterId)}`);
     }
 
     displayTimeRemaining();
