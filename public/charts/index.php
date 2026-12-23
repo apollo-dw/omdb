@@ -109,9 +109,6 @@
                         <div style="display: flex; background-color: var(--main-theme-color-darker); padding: 0.5em; cursor: pointer;" onClick="loadFilter('<?php echo safe_htmlspecialchars($row['Filter'], ENT_QUOTES, 'UTF-8'); ?>')">
                             <?php echo safe_htmlspecialchars($row['Name'], ENT_QUOTES, 'UTF-8'); ?>
                             <div style="display: flex; gap: 1em; margin-left: auto;">
-                                <div style="float: right; cursor: pointer;" onClick="makeDefault('<?php echo safe_htmlspecialchars($row['FilterID'], ENT_QUOTES, 'UTF-8'); ?>'); event.stopPropagation();">
-                                    <i class='default-filter-icon icon-home' <?php if (!$filterIsDefault) echo "style='opacity: 0.5;'"; ?>></i>
-                                </div>
                                 <div style="float: right; cursor: pointer;" onClick="deleteFilter('<?php echo safe_htmlspecialchars($row['FilterID'], ENT_QUOTES, 'UTF-8'); ?>', '<?php echo safe_htmlspecialchars($row['Name'], ENT_QUOTES, 'UTF-8'); ?>'); event.stopPropagation();">
                                     <i class='icon-trash'></i>
                                 </div>
